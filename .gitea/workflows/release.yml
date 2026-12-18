@@ -62,7 +62,7 @@ jobs:
         shell: bash
         env:
           VERSION: ${{ steps.version.outputs.version }}
-          PACKAGE_NAME: '@komelt/minimax'
+          PACKAGE_NAME: '@komelt/minimax-si'
           CLAWHUB_TOKEN: ${{ secrets.CLAWHUB_TOKEN }}
           SOURCE_REPO: KomelT/minimax-openclaw
           SOURCE_COMMIT: ${{ gitea.sha }}
