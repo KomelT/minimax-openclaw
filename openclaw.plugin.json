@@ -2,7 +2,7 @@
   "id": "minimax-si",
   "name": "Minimax SI API",
   "description": "Distributes the Minimax SI API skill with safe read-only defaults and explicit write approval.",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "skills": [
     "./skills"
   ],
