@@ -1,6 +1,6 @@
 {
   "name": "@komelt/minimax",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "type": "module",
   "description": "Distributes the safe Minimax SI API skill.",
   "files": [
