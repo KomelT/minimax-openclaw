@@ -35,7 +35,7 @@ Only the four credential names in `.env.example` are configurable. The SI token 
 ## First check
 
 ```bash
-node scripts/minimax.js token
+node scripts/minimax.cjs token
 ```
 
 Success reports only token metadata (for example expiry), never the token itself. The helper does not persist the token.

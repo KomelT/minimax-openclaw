@@ -1,0 +1,126 @@
+name: Release
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+
+concurrency:
+  group: release-${{ gitea.repository }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Mirror branches and immutable tags
+        env:
+          GH_MIRROR_TOKEN: ${{ secrets.GH_MIRROR_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$GH_MIRROR_TOKEN"
+          git fetch --prune origin '+refs/heads/*:refs/mirror/heads/*' '+refs/tags/*:refs/tags/*'
+          auth=$(printf 'x-access-token:%s' "$GH_MIRROR_TOKEN" | base64 -w0)
+          git config --local http.https://github.com/.extraheader "AUTHORIZATION: basic $auth"
+          cleanup_auth() {
+            git config --local --unset-all http.https://github.com/.extraheader >/dev/null 2>&1 || true
+          }
+          trap cleanup_auth EXIT
+          git push --force --prune https://github.com/KomelT/minimax-openclaw.git '+refs/mirror/heads/*:refs/heads/*'
+          git push https://github.com/KomelT/minimax-openclaw.git 'refs/tags/*:refs/tags/*'
+
+  release:
+    needs: mirror
+    if: startsWith(gitea.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Validate tag
+        id: version
+        shell: bash
+        env:
+          TAG: ${{ gitea.ref_name }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.23.0'
+      - name: Validate and publish
+        shell: bash
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          PACKAGE_NAME: '@komelt/minimax'
+          CLAWHUB_TOKEN: ${{ secrets.CLAWHUB_TOKEN }}
+          SOURCE_REPO: KomelT/minimax-openclaw
+          SOURCE_COMMIT: ${{ gitea.sha }}
+          SOURCE_REF: ${{ gitea.ref_name }}
+        run: |
+          set -euo pipefail
+          node -e 'const p=require("./package.json"),m=require("./openclaw.plugin.json"),v=process.env.VERSION,n=process.env.PACKAGE_NAME;if(p.name!==n||m.id!=="minimax"||p.version!==v||m.version!==v)throw Error("version mismatch")'
+          node skills/minimax/scripts/test-minimax.cjs
+          npx --yes clawhub@0.28.0 package validate .
+          npx --yes clawhub@0.28.0 package publish . --family code-plugin --owner komelt --version "$VERSION" --source-repo "$SOURCE_REPO" --source-commit "$SOURCE_COMMIT" --source-ref "$SOURCE_REF" --dry-run
+
+          state_dir=$(mktemp -d "${RUNNER_TEMP:-/tmp}/clawhub.XXXXXX")
+          export CLAWHUB_CONFIG_PATH="$state_dir/config.json"
+          cleanup_clawhub() { rm -rf "$state_dir"; }
+          trap cleanup_clawhub EXIT
+          npx --yes clawhub@0.28.0 --no-input login --token "$CLAWHUB_TOKEN"
+
+          inspect_err="$state_dir/inspect.stderr"
+          inspect_json="$state_dir/inspect.json"
+          if npx --yes clawhub@0.28.0 package inspect "$PACKAGE_NAME" --version "$VERSION" --json >"$inspect_json" 2>"$inspect_err"; then
+            node -e 'const fs=require("fs"),p=JSON.parse(fs.readFileSync(process.argv[1],"utf8")),v=process.env.VERSION,n=process.env.PACKAGE_NAME,r=process.env.SOURCE_REPO,c=process.env.SOURCE_COMMIT;if(p.version?.version!==v||(p.package?.name&&p.package.name!==n)||p.package?.verification?.sourceCommit!==c||String(p.package?.verification?.sourceRepo||"").toLowerCase()!==r.toLowerCase())throw Error("Published package metadata mismatch")' "$inspect_json"
+          else
+            inspect_status=$?
+            if grep -Fxq 'Package not found or not visible to this account' "$inspect_err" || grep -Fxq 'Version not found' "$inspect_err"; then
+              npx --yes clawhub@0.28.0 package publish . --family code-plugin --owner komelt --version "$VERSION" --source-repo "$SOURCE_REPO" --source-commit "$SOURCE_COMMIT" --source-ref "$SOURCE_REF" --wait
+            else
+              echo "ClawHub inspection failed; refusing to publish." >&2
+              exit "$inspect_status"
+            fi
+          fi
+          cleanup_clawhub
+          trap - EXIT
+      - name: Reconcile Gitea release
+        shell: bash
+        env:
+          TOKEN: ${{ secrets.GITEA_TOKEN }}
+          API: ${{ gitea.api_url }}
+          REPO: ${{ gitea.repository }}
+          TAG: ${{ gitea.ref_name }}
+        run: |
+          set -euo pipefail
+          tmp_dir=${RUNNER_TEMP:-/tmp}
+          code=$(curl -sS -o "$tmp_dir/release.json" -w '%{http_code}' -H "Authorization: token $TOKEN" "$API/repos/$REPO/releases/tags/$TAG")
+          if [ "$code" = 200 ]; then exit 0; fi
+          [ "$code" = 404 ] || { echo "Gitea release lookup failed ($code)." >&2; exit 1; }
+          jq -n --arg tag "$TAG" '{tag_name:$tag,name:$tag,body:"Published via automated release workflow."}' > "$tmp_dir/release.json"
+          curl -fsS -X POST -H "Authorization: token $TOKEN" -H 'Content-Type: application/json' --data-binary @"$tmp_dir/release.json" "$API/repos/$REPO/releases"
+      - name: Reconcile GitHub release
+        shell: bash
+        env:
+          TOKEN: ${{ secrets.GH_MIRROR_TOKEN }}
+          REPO: KomelT/minimax-openclaw
+          TAG: ${{ gitea.ref_name }}
+        run: |
+          set -euo pipefail
+          tmp_dir=${RUNNER_TEMP:-/tmp}
+          code=$(curl -sS -o "$tmp_dir/release.json" -w '%{http_code}' -H "Authorization: Bearer $TOKEN" "https://api.github.com/repos/$REPO/releases/tags/$TAG")
+          if [ "$code" = 200 ]; then exit 0; fi
+          [ "$code" = 404 ] || { echo "GitHub release lookup failed ($code)." >&2; exit 1; }
+          jq -n --arg tag "$TAG" '{tag_name:$tag,name:$tag,body:"Published via automated release workflow."}' > "$tmp_dir/release.json"
+          curl -fsS -X POST -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' --data-binary @"$tmp_dir/release.json" "https://api.github.com/repos/$REPO/releases"

@@ -10,7 +10,7 @@ description: "Safely access the Slovenian Minimax REST API: configure OAuth2 cre
 1. Classify the request as read-only (GET) or mutating (POST, PUT, DELETE). For a mutation, obtain the user's explicit approval for the concrete operation and inspect the current object with GET first when practical. **Done when:** method, endpoint, organisation, target record, and approval state are known.
 2. Consult the official [developer guide](https://help.minimax.si/help/api-navodila-za-razvijalce) and [API reference](https://moj.minimax.si/SI/API) for the exact endpoint and schema. Do not guess fields, IDs, action names, or RowVersion. **Done when:** the request matches the documented endpoint and payload.
 3. Check configuration using [references/setup.md](references/setup.md). Never place credentials or tokens in chat, commands, arguments, logs, skill files, or a repository. **Done when:** credentials come from the protected secret file or process environment.
-4. Run `scripts/minimax.js`. It is read-only by default; every write requires `--allow-write`. Never add that flag without explicit approval from step 1. **Done when:** the helper returns an HTTP status and response without exposing a token.
+4. Run `scripts/minimax.cjs`. It is read-only by default; every write requires `--allow-write`. Never add that flag without explicit approval from step 1. **Done when:** the helper returns an HTTP status and response without exposing a token.
 5. Verify the result. For writes, use the response Location header or a follow-up GET; preserve and re-read RowVersion before updates/actions. Report operation, status, relevant IDs, and uncertainty—never secrets. **Done when:** the intended state is confirmed or a concrete API error is reported.
 
 ## Commands
@@ -18,16 +18,16 @@ description: "Safely access the Slovenian Minimax REST API: configure OAuth2 cre
 Run from this skill directory. GET is the default safe operation:
 
 ```bash
-node scripts/minimax.js request GET 'api/currentuser/orgs'
-node scripts/minimax.js request GET 'api/orgs/123/customers?PageSize=20'
+node scripts/minimax.cjs request GET 'api/currentuser/orgs'
+node scripts/minimax.cjs request GET 'api/orgs/123/customers?PageSize=20'
 ```
 
 Mutations require a JSON file (except a bodyless DELETE) and the explicit safety flag:
 
 ```bash
-node scripts/minimax.js request POST 'api/orgs/123/customers' --data-file /secure/path/customer.json --allow-write
-node scripts/minimax.js request PUT 'api/orgs/123/customers/456' --data-file /secure/path/customer.json --allow-write
-node scripts/minimax.js request DELETE 'api/orgs/123/customers/456' --allow-write
+node scripts/minimax.cjs request POST 'api/orgs/123/customers' --data-file /secure/path/customer.json --allow-write
+node scripts/minimax.cjs request PUT 'api/orgs/123/customers/456' --data-file /secure/path/customer.json --allow-write
+node scripts/minimax.cjs request DELETE 'api/orgs/123/customers/456' --allow-write
 ```
 
 Use `--data-file -` to read JSON from standard input. Payload files may contain financial or personal data; keep them outside the skill/repository and delete them when no longer needed.
@@ -35,7 +35,7 @@ Use `--data-file -` to read JSON from standard input. Payload files may contain 
 Test OAuth configuration without printing the access token:
 
 ```bash
-node scripts/minimax.js token
+node scripts/minimax.cjs token
 ```
 
 The helper performs exactly one authentication attempt per invocation and never retries authentication. **Warning:** repeated authentication with an incorrect password can lock the Minimax external application; Minimax then requires recreating that application. Stop after the first authentication failure and verify the external-application username/password in the Minimax profile.

@@ -1,0 +1,17 @@
+{
+  "id": "minimax",
+  "name": "Minimax SI API",
+  "description": "Distributes the Minimax SI API skill with safe read-only defaults and explicit write approval.",
+  "version": "1.0.0",
+  "skills": [
+    "./skills"
+  ],
+  "configSchema": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "activation": {
+    "onStartup": false
+  }
+}

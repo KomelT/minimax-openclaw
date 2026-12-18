@@ -14,7 +14,7 @@ const {
   printLocation,
   printResponseBody,
   redact,
-} = require('./minimax.js');
+} = require('./minimax.cjs');
 
 function capture(run) {
   let value = '';

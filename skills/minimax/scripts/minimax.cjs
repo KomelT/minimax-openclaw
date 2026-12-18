@@ -12,12 +12,12 @@ const SCOPE = 'minimax.si';
 const REQUIRED = ['MINIMAX_CLIENT_ID', 'MINIMAX_CLIENT_SECRET', 'MINIMAX_USERNAME', 'MINIMAX_PASSWORD'];
 
 const HELP = `Usage:
-  minimax.js token
-  minimax.js request GET <relative-path>
-  minimax.js request POST <relative-path> --data-file <file|-> --allow-write
-  minimax.js request PUT <relative-path> --data-file <file|-> --allow-write
-  minimax.js request DELETE <relative-path> [--data-file <file|->] --allow-write
-  minimax.js --help
+  minimax.cjs token
+  minimax.cjs request GET <relative-path>
+  minimax.cjs request POST <relative-path> --data-file <file|-> --allow-write
+  minimax.cjs request PUT <relative-path> --data-file <file|-> --allow-write
+  minimax.cjs request DELETE <relative-path> [--data-file <file|->] --allow-write
+  minimax.cjs --help
 
 Credentials are read from the process environment or from:
   ~/.config/openclaw/secrets/minimax.env
