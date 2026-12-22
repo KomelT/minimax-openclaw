@@ -71,8 +71,9 @@ jobs:
           set -euo pipefail
           node -e 'const p=require("./package.json"),m=require("./openclaw.plugin.json"),v=process.env.VERSION,n=process.env.PACKAGE_NAME;if(p.name!==n||m.id!=="minimax-si"||p.version!==v||m.version!==v)throw Error("version mismatch")'
           node skills/minimax/scripts/test-minimax.cjs
+          python3 test/setup-pty.py
           npx --yes clawhub@0.28.0 package validate .
-          npx --yes clawhub@0.28.0 package publish . --family code-plugin --owner komelt --version "$VERSION" --source-repo "$SOURCE_REPO" --source-commit "$SOURCE_COMMIT" --source-ref "$SOURCE_REF" --dry-run
+          npx --yes clawhub@0.28.0 package publish . --family code-plugin --owner komelt --version "$VERSION" --source-repo "$SOURCE_REPO" --source-commit "$SOURCE_COMMIT" --source-ref "$SOURCE_REF" --changelog "$(cat CHANGELOG.md)" --dry-run
 
           state_dir=$(mktemp -d "${RUNNER_TEMP:-/tmp}/clawhub.XXXXXX")
           export CLAWHUB_CONFIG_PATH="$state_dir/config.json"
@@ -87,7 +88,7 @@ jobs:
           else
             inspect_status=$?
             if grep -Fq 'Package not found or not visible to this account' "$inspect_err" || grep -Fq 'Version not found' "$inspect_err"; then
-              npx --yes clawhub@0.28.0 package publish . --family code-plugin --owner komelt --version "$VERSION" --source-repo "$SOURCE_REPO" --source-commit "$SOURCE_COMMIT" --source-ref "$SOURCE_REF" --wait
+              npx --yes clawhub@0.28.0 package publish . --family code-plugin --owner komelt --version "$VERSION" --source-repo "$SOURCE_REPO" --source-commit "$SOURCE_COMMIT" --source-ref "$SOURCE_REF" --changelog "$(cat CHANGELOG.md)" --wait
             else
               echo "ClawHub inspection failed; refusing to publish." >&2
               exit "$inspect_status"

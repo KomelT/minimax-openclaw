@@ -4,6 +4,8 @@
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { spawnSync } = require('node:child_process');
+const readline = require('node:readline/promises');
 
 const DEFAULT_ENV_FILE = path.join(os.homedir(), '.config', 'openclaw', 'secrets', 'minimax.env');
 const TOKEN_URL = 'https://moj.minimax.si/si/aut/oauth20/token';
@@ -12,6 +14,8 @@ const SCOPE = 'minimax.si';
 const REQUIRED = ['MINIMAX_CLIENT_ID', 'MINIMAX_CLIENT_SECRET', 'MINIMAX_USERNAME', 'MINIMAX_PASSWORD'];
 
 const HELP = `Usage:
+  minimax.cjs setup
+  minimax.cjs config-status
   minimax.cjs token
   minimax.cjs request GET <relative-path>
   minimax.cjs request POST <relative-path> --data-file <file|-> --allow-write
@@ -96,7 +100,7 @@ function validateHttpsUrl(value, name) {
   return url;
 }
 
-function loadConfig(environment = process.env) {
+function inspectConfig(environment = process.env, requireCustomFile = true) {
   const customFile = environment.MINIMAX_ENV_FILE;
   const fileName = customFile ? path.resolve(customFile) : DEFAULT_ENV_FILE;
   const processValues = Object.fromEntries(
@@ -105,19 +109,101 @@ function loadConfig(environment = process.env) {
   const environmentHasCredentials = REQUIRED.every((key) => processValues[key]);
   const fileValues = (environmentHasCredentials && !customFile)
     ? {}
-    : readProtectedEnv(fileName, Boolean(customFile));
+    : readProtectedEnv(fileName, Boolean(customFile) && requireCustomFile);
   const fromFile = Object.fromEntries(
     REQUIRED.filter((key) => fileValues[key] !== undefined).map((key) => [key, fileValues[key]]),
   );
   const config = { ...fromFile, ...processValues };
   const missing = REQUIRED.filter((key) => !config[key]);
+  const sources = Object.fromEntries(REQUIRED.filter((key) => config[key]).map((key) => [key,
+    Object.hasOwn(processValues, key) ? 'environment' : 'protected-file',
+  ]));
+  return { config, missing, sources, fileName };
+}
+
+function loadConfig(environment = process.env) {
+  const { config, missing, fileName } = inspectConfig(environment);
   if (missing.length) {
-    throw new Error(`missing configuration: ${missing.join(', ')}. Set environment variables or create ${fileName} with mode 600`);
+    throw new Error(`missing configuration: ${missing.join(', ')}. Run minimax.cjs setup in your own terminal or edit ${fileName} with mode 600`);
   }
   config.tokenUrl = TOKEN_URL;
   config.apiBaseUrl = API_BASE_URL;
   config.scope = SCOPE;
   return config;
+}
+
+function writeNewSecretFile(fileName, values) {
+  const parent = path.dirname(fileName);
+  fs.mkdirSync(parent, { recursive: true, mode: 0o700 });
+  const stat = fs.lstatSync(parent);
+  if (!stat.isDirectory() || stat.uid !== process.getuid() || (stat.mode & 0o077) !== 0) {
+    throw new Error('the secret directory must be owned by the current user, private (mode 700), and not a symlink');
+  }
+  const text = REQUIRED.map((key) => {
+    const value = values[key];
+    if (typeof value !== 'string' || !value.trim() || /[\r\n\0]/.test(value)) {
+      throw new Error(`${key} must have a nonempty single-line value`);
+    }
+    // This is the helper's env-file format, deliberately not sourced by a shell.
+    return `${key}='${value}'`;
+  }).join('\n') + '\n';
+  const staging = fs.mkdtempSync(path.join(parent, '.minimax-setup-'));
+  try {
+    const staged = path.join(staging, 'credentials');
+    fs.writeFileSync(staged, text, { flag: 'wx', mode: 0o600 });
+    try { fs.linkSync(staged, fileName); }
+    catch (error) {
+      if (error.code === 'EEXIST') throw new Error('the secret file already exists; edit it privately instead of overwriting it');
+      throw error;
+    }
+  } finally {
+    fs.rmSync(staging, { recursive: true, force: true });
+  }
+}
+
+async function setup() {
+  if (!process.stdin.isTTY || !process.stderr.isTTY || typeof process.getuid !== 'function') {
+    throw new Error('setup requires your own POSIX terminal (not chat, a pipe, or a background process)');
+  }
+  const fileName = process.env.MINIMAX_ENV_FILE ? path.resolve(process.env.MINIMAX_ENV_FILE) : DEFAULT_ENV_FILE;
+  try {
+    fs.lstatSync(fileName);
+    throw new Error('the secret file already exists; edit it privately to change credentials');
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+  }
+  const terminal = (...args) => spawnSync('stty', args, { stdio: [process.stdin, 'pipe', 'ignore'], encoding: 'utf8' });
+  const previous = terminal('-g');
+  if (previous.status !== 0 || !previous.stdout?.trim()) throw new Error('cannot read terminal settings; no credentials were requested');
+  const restore = () => terminal(previous.stdout.trim());
+  process.once('exit', restore);
+  const signals = { SIGINT: 130, SIGTERM: 143, SIGHUP: 129 };
+  const interrupt = Object.fromEntries(Object.entries(signals).map(([signal, code]) => [signal, () => process.exit(code)]));
+  for (const [signal, handler] of Object.entries(interrupt)) process.once(signal, handler);
+  let input;
+  try {
+    if (terminal('-echo').status !== 0) throw new Error('cannot disable terminal echo; no credentials were requested');
+    input = readline.createInterface({ input: process.stdin, output: process.stderr, terminal: false });
+    const closed = new AbortController();
+    input.once('close', () => closed.abort());
+    const values = {};
+    for (const key of REQUIRED) {
+      try { values[key] = await input.question(`${key} (hidden): `, { signal: closed.signal }); }
+      catch (error) {
+        if (closed.signal.aborted) throw new Error('setup cancelled: terminal input closed');
+        throw error;
+      }
+      process.stderr.write('\n');
+      if (!values[key].trim()) throw new Error('setup cancelled: empty input');
+    }
+    writeNewSecretFile(fileName, values);
+    process.stdout.write(`Saved credentials to ${fileName} (mode 600). No authentication attempted.\n`);
+  } finally {
+    input?.close();
+    restore();
+    process.removeListener('exit', restore);
+    for (const [signal, handler] of Object.entries(interrupt)) process.removeListener(signal, handler);
+  }
 }
 
 function redact(text, context = {}) {
@@ -254,6 +340,14 @@ async function run() {
     return;
   }
   const command = args.shift();
+  if (command === 'setup' || command === 'config-status') {
+    if (args.length) throw new Error(`${command} takes no arguments`);
+    if (command === 'setup') return setup();
+    const { missing, sources } = inspectConfig(process.env, false);
+    process.stdout.write(`${JSON.stringify({ configured: missing.length === 0, sources, missing, authenticationAttempted: false }, null, 2)}\n`);
+    if (missing.length) process.exitCode = 2;
+    return;
+  }
   if (!['token', 'request'].includes(command)) throw new Error(`unknown command: ${command}`);
   if (command === 'token' && args.length) throw new Error('token takes no arguments');
 
@@ -295,4 +389,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { API_BASE_URL, SCOPE, TOKEN_URL, loadConfig, printLocation, printResponseBody, redact };
+module.exports = { API_BASE_URL, SCOPE, TOKEN_URL, loadConfig, printLocation, printResponseBody, redact, writeNewSecretFile };

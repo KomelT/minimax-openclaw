@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { spawnSync } = require('node:child_process');
 const { Writable } = require('node:stream');
 const {
   API_BASE_URL,
@@ -14,6 +15,7 @@ const {
   printLocation,
   printResponseBody,
   redact,
+  writeNewSecretFile,
 } = require('./minimax.cjs');
 
 function capture(run) {
@@ -52,6 +54,20 @@ assert.ok(!JSON.stringify(config).includes('attacker-scope'));
 
 const tempDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'minimax-test-'));
 try {
+  const generated = path.join(tempDirectory, 'generated.env');
+  const special = { ...credentials, MINIMAX_PASSWORD: "  a'\\n$ #\"  " };
+  writeNewSecretFile(generated, special);
+  assert.equal(fs.statSync(generated).mode & 0o777, 0o600);
+  for (const [k,v] of Object.entries(special)) assert.equal(loadConfig({ MINIMAX_ENV_FILE: generated })[k],v);
+  assert.throws(() => writeNewSecretFile(generated, credentials), /already exists/);
+  assert.equal(loadConfig({ MINIMAX_ENV_FILE: generated }).MINIMAX_PASSWORD, special.MINIMAX_PASSWORD);
+  const rejected = path.join(tempDirectory, 'noninteractive.env');
+  const cli = spawnSync(process.execPath, [path.join(__dirname, 'minimax.cjs'), 'setup'], {
+    env: { ...process.env, MINIMAX_ENV_FILE: rejected }, input: 'not-a-terminal\n', encoding: 'utf8',
+  });
+  assert.notEqual(cli.status, 0);
+  assert.match(cli.stderr, /requires your own POSIX terminal/);
+  assert.ok(!fs.existsSync(rejected));
   const envFile = path.join(tempDirectory, 'minimax.env');
   fs.writeFileSync(envFile, [
     ...Object.entries(credentials).map(([key, value]) => `${key}=${value}`),

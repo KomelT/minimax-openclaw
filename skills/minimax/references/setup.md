@@ -12,20 +12,20 @@ The developer guide specifies these Slovenian endpoints:
 
 It explains that the client ID and secret come from Minimax support, while the username and password are application-specific credentials created under **GESLA ZA DOSTOP ZUNANJIH APLIKACIJ** in the Minimax user profile.
 
-## Create the secret file
+## Enter credentials in your own terminal
 
-Do not copy `.env.example` into this skill or any repository. Create the recommended external file with restrictive permissions:
+On the host and as the OS account that runs the skill, open a private terminal and run the following from the skill directory:
 
 ```bash
-install -d -m 700 ~/.config/openclaw/secrets
-install -m 600 /dev/null ~/.config/openclaw/secrets/minimax.env
+node scripts/minimax.cjs setup
 ```
 
-Edit `~/.config/openclaw/secrets/minimax.env` locally and add the four MINIMAX variables shown in `.env.example`. Then verify permissions:
+The wizard prompts for all four values with echo disabled and saves them to `~/.config/openclaw/secrets/minimax.env` (mode `600`). It does not authenticate or overwrite an existing file. Never paste the values into an agent conversation or pass them as command arguments. Do not source the helper's secret file as shell code.
+
+To rotate existing credentials, edit that same file privately using a local editor; preserve permissions and the four variable names from `.env.example`. For service-managed credentials, change the injected environment or secret file at its source instead. Check completeness without contacting Minimax. The status shows only field names, their sources, and any missing fields; it never prints values:
 
 ```bash
-chmod 600 ~/.config/openclaw/secrets/minimax.env
-stat -c '%a %n' ~/.config/openclaw/secrets/minimax.env
+node scripts/minimax.cjs config-status
 ```
 
 The helper opens the secret file without following symbolic links, checks the opened file is regular, owned by the current user, and inaccessible to group/others, then reads from that same file descriptor. Existing credential environment variables override file values. Set `MINIMAX_ENV_FILE` in the environment to use another protected file outside the repository.

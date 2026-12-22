@@ -5,6 +5,12 @@ description: "Safely access the Slovenian Minimax REST API: configure OAuth2 cre
 
 # Minimax SI API
 
+## First setup or credential change
+
+Before the first use, or when the user asks to set up or update their connection, run `node scripts/minimax.cjs config-status` from the skill directory. It only checks presence and permissions; it does not contact Minimax. If it reports missing credentials, ask the user to run `node scripts/minimax.cjs setup` themselves in a private terminal on the skill host, under the account that runs the skill. Give them the resolved path to the script if they are not in the skill directory. The wizard asks for the four values with input hidden. Never ask the user to paste values into chat or run the interactive wizard via an agent tool.
+
+If credentials already exist, do not prompt again. To change them, direct the user to edit the protected file or update their managed secrets privately. After they report completion, rerun `config-status`. With the user's permission, run `token` once to verify sign-in; stop on failure rather than retrying. See [secure setup](references/setup.md) for where to get the credentials.
+
 ## Execute safely
 
 1. Classify the request as read-only (GET) or mutating (POST, PUT, DELETE). For a mutation, obtain the user's explicit approval for the concrete operation and inspect the current object with GET first when practical. **Done when:** method, endpoint, organisation, target record, and approval state are known.

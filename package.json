@@ -1,9 +1,10 @@
 {
   "name": "@komelt/minimax-si",
-  "version": "1.0.4",
+  "version": "1.1.0",
   "type": "module",
   "description": "Distributes the safe Minimax SI API skill.",
   "files": [
+    "CHANGELOG.md",
     "index.mjs",
     "openclaw.plugin.json",
     "assets",
