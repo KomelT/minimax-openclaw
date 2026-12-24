@@ -75,3 +75,11 @@ test('provider-portable tool schemas inline request models and accept documented
   assert.ok(o);
   assert.match(prepareOperation(o, { startRowIndex: 0, endRowIndex: 50, searchString: 'Zavod' }).path, /startRowIndex=0/);
 });
+
+test('organisation discovery uses current-user endpoint without pagination arguments', () => {
+  const operation = catalog.find(x => x.name === 'minimax_si_list_organisations');
+  assert.ok(operation);
+  assert.equal(operation.route, '/api/currentuser/orgs');
+  assert.deepEqual(prepareOperation(operation, {}).path, '/api/currentuser/orgs');
+  assert.throws(() => prepareOperation(operation, { startRowIndex: 0 }), /unknown parameter/);
+});

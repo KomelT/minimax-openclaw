@@ -14874,42 +14874,17 @@
     {
       "name": "minimax_si_list_organisations",
       "method": "GET",
-      "route": "/api/orgs/allOrgs",
-      "description": "Returns a bounded page of organisations. Use OrganisationId values for other miniMAX API functions.",
+      "route": "/api/currentuser/orgs",
+      "description": "Returns organisations available to the current API user. Use OrganisationId values for other miniMAX API functions.",
       "mutation": false,
       "parameters": {
         "type": "object",
         "additionalProperties": false,
-        "properties": {
-          "startRowIndex": {
-            "type": "integer",
-            "format": "int32",
-            "minimum": 0,
-            "maximum": 10000
-          },
-          "endRowIndex": {
-            "type": "integer",
-            "format": "int32",
-            "minimum": 1,
-            "maximum": 10000
-          },
-          "searchString": {
-            "type": "string",
-            "maxLength": 120
-          }
-        },
-        "required": [
-          "startRowIndex",
-          "endRowIndex",
-          "searchString"
-        ]
+        "properties": {},
+        "required": []
       },
       "pathParams": [],
-      "queryParams": [
-        "startRowIndex",
-        "endRowIndex",
-        "searchString"
-      ],
+      "queryParams": [],
       "bodySchema": null,
       "responseSchema": {
         "$ref": "#/definitions/SAOP.API.Models.SearchResult[SAOP.API.Models.User.UserOrganisation]"

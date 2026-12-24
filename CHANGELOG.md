@@ -1,3 +1,8 @@
+## 1.2.2
+
+- Use least-privilege organisation discovery through the current-user endpoint; broader all-organisations reads remain administrator-enabled only.
+- Correct the Minimax API URL base while leaving the existing OAuth token flow and fixed token endpoint unchanged.
+
 ## 1.2.1
 
 - Fix organisation discovery to use the bounded `/api/orgs/allOrgs` endpoint with validated pagination and search parameters.
