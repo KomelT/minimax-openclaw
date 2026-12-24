@@ -1,17 +1,374 @@
 {
   "id": "minimax-si",
   "name": "Minimax SI API",
-  "description": "Distributes the Minimax SI API skill with safe read-only defaults and explicit write approval.",
-  "version": "1.1.0",
+  "description": "Official Minimax SI REST operations, PDF uploads to Nabiralnik, and Gateway-approved writes.",
+  "version": "1.2.0",
   "skills": [
     "./skills"
   ],
   "configSchema": {
     "type": "object",
-    "properties": {},
+    "properties": {
+      "clientId": {
+        "description": "Minimax SI OAuth client ID. Configure an OpenClaw SecretRef, never a literal.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "source",
+          "provider",
+          "id"
+        ],
+        "properties": {
+          "source": {
+            "enum": [
+              "env",
+              "file",
+              "exec",
+              "store"
+            ]
+          },
+          "provider": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]{0,63}$"
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "clientSecret": {
+        "description": "Minimax SI OAuth client secret. Configure an OpenClaw SecretRef, never a literal.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "source",
+          "provider",
+          "id"
+        ],
+        "properties": {
+          "source": {
+            "enum": [
+              "env",
+              "file",
+              "exec",
+              "store"
+            ]
+          },
+          "provider": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]{0,63}$"
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "username": {
+        "description": "Minimax SI external-application username. Configure an OpenClaw SecretRef, never a literal.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "source",
+          "provider",
+          "id"
+        ],
+        "properties": {
+          "source": {
+            "enum": [
+              "env",
+              "file",
+              "exec",
+              "store"
+            ]
+          },
+          "provider": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]{0,63}$"
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "password": {
+        "description": "Minimax SI external-application password. Configure an OpenClaw SecretRef, never a literal.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "source",
+          "provider",
+          "id"
+        ],
+        "properties": {
+          "source": {
+            "enum": [
+              "env",
+              "file",
+              "exec",
+              "store"
+            ]
+          },
+          "provider": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]{0,63}$"
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "allowedOrganisationIds": {
+        "description": "Organisations available to native record tools (Minimax numeric IDs); no organisation records are accessible if omitted.",
+        "type": "array",
+        "maxItems": 100,
+        "uniqueItems": true,
+        "items": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        }
+      },
+      "writesEnabled": {
+        "description": "Enable supported, one-time Gateway-approved changes. Read-only by default.",
+        "type": "boolean",
+        "default": false
+      },
+      "attachmentRoots": {
+        "description": "Dedicated absolute directories for PDFs approved for Minimax upload. Empty is disabled.",
+        "type": "array",
+        "maxItems": 8,
+        "uniqueItems": true,
+        "items": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        }
+      },
+      "allowAccountWideReads": {
+        "type": "boolean",
+        "default": false,
+        "description": "Opt in to account-wide profile, all-organisations, and payroll settings reads. Ordinary organisation discovery remains available."
+      }
+    },
     "additionalProperties": false
   },
   "activation": {
-    "onStartup": false
+    "onStartup": true
+  },
+  "configContracts": {
+    "secretInputs": {
+      "paths": [
+        {
+          "path": "clientId",
+          "expected": "string",
+          "ownerKind": "capability"
+        },
+        {
+          "path": "clientSecret",
+          "expected": "string",
+          "ownerKind": "capability"
+        },
+        {
+          "path": "username",
+          "expected": "string",
+          "ownerKind": "capability"
+        },
+        {
+          "path": "password",
+          "expected": "string",
+          "ownerKind": "capability"
+        }
+      ]
+    }
+  },
+  "contracts": {
+    "tools": [
+      "minimax_si_config_status",
+      "minimax_si_auth_check",
+      "minimax_si_find_tools",
+      "minimax_si_preview_change",
+      "minimax_si_get_accounts",
+      "minimax_si_get_accounts_account_id",
+      "minimax_si_get_accounts_by_code",
+      "minimax_si_get_accounts_by_content",
+      "minimax_si_get_accounts_synccandidates",
+      "minimax_si_get_customers_customer_id_addresses",
+      "minimax_si_post_customers_customer_id_addresses",
+      "minimax_si_get_customers_customer_id_addresses_address_id",
+      "minimax_si_put_customers_customer_id_addresses_address_id",
+      "minimax_si_delete_customers_customer_id_addresses_address_id",
+      "minimax_si_get_customers_customer_id_addresses_synccandidates",
+      "minimax_si_get_analytics",
+      "minimax_si_post_analytics",
+      "minimax_si_get_analytics_analytic_id",
+      "minimax_si_put_analytics_analytic_id",
+      "minimax_si_delete_analytics_analytic_id",
+      "minimax_si_get_analytics_synccandidates",
+      "minimax_si_get_customers_customer_id_bank_accounts",
+      "minimax_si_post_customers_customer_id_bank_accounts",
+      "minimax_si_get_customers_customer_id_bank_accounts_eb49e37ef1",
+      "minimax_si_put_customers_customer_id_bank_accounts_fb8cd4f3ae",
+      "minimax_si_delete_customers_customer_id_bank_accou_ffd3880263",
+      "minimax_si_get_customers_customer_id_bank_accounts_b2109a5d06",
+      "minimax_si_get_customers_customer_id_contacts",
+      "minimax_si_post_customers_customer_id_contacts",
+      "minimax_si_get_customers_customer_id_contacts_contact_id",
+      "minimax_si_put_customers_customer_id_contacts_contact_id",
+      "minimax_si_delete_customers_customer_id_contacts_contact_id",
+      "minimax_si_get_contacts",
+      "minimax_si_get_customers_customer_id_contacts_synccandidates",
+      "minimax_si_get_countries",
+      "minimax_si_get_countries_country_id",
+      "minimax_si_get_countries_by_code",
+      "minimax_si_get_countries_synccandidates",
+      "minimax_si_get_currencies",
+      "minimax_si_get_currencies_currency_id",
+      "minimax_si_get_currencies_by_date",
+      "minimax_si_get_currencies_by_code",
+      "minimax_si_get_currencies_synccandidates",
+      "minimax_si_get_customers",
+      "minimax_si_post_customers",
+      "minimax_si_get_customers_customer_id",
+      "minimax_si_put_customers_customer_id",
+      "minimax_si_delete_customers_customer_id",
+      "minimax_si_get_customers_by_code",
+      "minimax_si_post_customers_by_tax_number",
+      "minimax_si_get_customers_synccandidates",
+      "minimax_si_get_dashboards",
+      "minimax_si_get_documents",
+      "minimax_si_post_documents",
+      "minimax_si_get_documents_document_id",
+      "minimax_si_put_documents_document_id",
+      "minimax_si_delete_documents_document_id",
+      "minimax_si_get_documents_document_id_attachments_d_2420f67bbc",
+      "minimax_si_put_documents_document_id_attachments_d_751fca8f4d",
+      "minimax_si_delete_documents_document_id_attachment_14ce685d56",
+      "minimax_si_post_documents_document_id_attachments",
+      "minimax_si_get_documents_synccandidates",
+      "minimax_si_get_document_numbering",
+      "minimax_si_get_document_numbering_document_numbering_id",
+      "minimax_si_get_employees",
+      "minimax_si_post_employees",
+      "minimax_si_get_employees_employee_id",
+      "minimax_si_put_employees_employee_id",
+      "minimax_si_delete_employees_employee_id",
+      "minimax_si_get_employees_synccandidates",
+      "minimax_si_get_exchange_rates_currency_id",
+      "minimax_si_get_exchange_rates_by_currency_code",
+      "minimax_si_list_inbox",
+      "minimax_si_create_inbox_item",
+      "minimax_si_get_inbox_item",
+      "minimax_si_add_inbox_attachments",
+      "minimax_si_delete_inbox_inbox_id",
+      "minimax_si_delete_inbox_inbox_id_attachments_inbox_attachment_id",
+      "minimax_si_put_inbox_inbox_id_actions_action_name",
+      "minimax_si_get_issuedinvoices",
+      "minimax_si_post_issuedinvoices",
+      "minimax_si_get_issuedinvoices_issued_invoice_id",
+      "minimax_si_put_issuedinvoices_issued_invoice_id",
+      "minimax_si_delete_issuedinvoices_issued_invoice_id",
+      "minimax_si_put_issuedinvoices_issued_invoice_id_ac_feafc2a7a6",
+      "minimax_si_get_issuedinvoices_synccandidates",
+      "minimax_si_get_issuedinvoices_paymentmethods",
+      "minimax_si_get_issuedinvoices_issued_invoice_id_attachments",
+      "minimax_si_post_issuedinvoices_issued_invoice_id_attachments",
+      "minimax_si_get_issuedinvoicepostings",
+      "minimax_si_post_issuedinvoicepostings",
+      "minimax_si_get_issuedinvoicepostings_issued_invoice_posting_id",
+      "minimax_si_delete_issuedinvoicepostings_issued_inv_c83611ca96",
+      "minimax_si_get_issuedinvoicepostings_paymentmethods",
+      "minimax_si_put_issuedinvoicepostings_issued_invoic_05722854ec",
+      "minimax_si_get_items",
+      "minimax_si_post_items",
+      "minimax_si_get_items_item_id",
+      "minimax_si_put_items_item_id",
+      "minimax_si_delete_items_item_id",
+      "minimax_si_get_items_by_code",
+      "minimax_si_get_items_settings",
+      "minimax_si_get_items_itemsdata",
+      "minimax_si_get_items_pricelists",
+      "minimax_si_get_items_synccandidates",
+      "minimax_si_get_journals",
+      "minimax_si_post_journals",
+      "minimax_si_get_journals_journal_id",
+      "minimax_si_put_journals_journal_id",
+      "minimax_si_delete_journals_journal_id",
+      "minimax_si_get_journals_journal_id_vat_vat_id",
+      "minimax_si_put_journals_journal_id_vat_vat_id",
+      "minimax_si_delete_journals_journal_id_vat_vat_id",
+      "minimax_si_post_journals_journal_id_vat",
+      "minimax_si_get_journals_synccandidates",
+      "minimax_si_get_journals_vodstandard",
+      "minimax_si_get_journals_journal_entries",
+      "minimax_si_get_journaltypes",
+      "minimax_si_get_journaltypes_journal_type_id",
+      "minimax_si_get_journaltypes_by_code",
+      "minimax_si_get_journaltypes_synccandidates",
+      "minimax_si_get_orders",
+      "minimax_si_post_orders",
+      "minimax_si_get_orders_order_id",
+      "minimax_si_put_orders_order_id",
+      "minimax_si_delete_orders_order_id",
+      "minimax_si_get_orders_order_id_actions_action_name",
+      "minimax_si_put_orders_order_id_actions_action_name",
+      "minimax_si_get_orders_synccandidates",
+      "minimax_si_get",
+      "minimax_si_get_orgs_all_orgs",
+      "minimax_si_get_outbox",
+      "minimax_si_get_outbox_outbox_id",
+      "minimax_si_get_payment_methods",
+      "minimax_si_get_payrollsettings_payroll_setting_code",
+      "minimax_si_get_postalcodes_countries_country_id",
+      "minimax_si_get_postalcodes_postal_code_id",
+      "minimax_si_get_postalcodes_synccandidates",
+      "minimax_si_get_product_groups",
+      "minimax_si_post_product_groups",
+      "minimax_si_get_product_groups_product_group_id",
+      "minimax_si_put_product_groups_product_group_id",
+      "minimax_si_delete_product_groups_product_group_id",
+      "minimax_si_get_product_groups_synccandidates",
+      "minimax_si_get_purpose_codes",
+      "minimax_si_get_purpose_codes_purpose_code_id",
+      "minimax_si_get_purpose_codes_by_code",
+      "minimax_si_get_purpose_codes_synccandidates",
+      "minimax_si_get_receivedinvoices_received_invoice_id",
+      "minimax_si_put_receivedinvoices_received_invoice_id",
+      "minimax_si_delete_receivedinvoices_received_invoice_id",
+      "minimax_si_get_receivedinvoices",
+      "minimax_si_post_receivedinvoices",
+      "minimax_si_get_receivedinvoices_received_invoice_id_attachments",
+      "minimax_si_post_receivedinvoices_received_invoice_id_attachments",
+      "minimax_si_get_report_templates",
+      "minimax_si_get_report_templates_report_template_id",
+      "minimax_si_get_report_templates_synccandidates",
+      "minimax_si_get_stocks",
+      "minimax_si_get_stocks_item_id",
+      "minimax_si_get_stockentry",
+      "minimax_si_post_stockentry",
+      "minimax_si_get_stockentry_stock_entry_id",
+      "minimax_si_put_stockentry_stock_entry_id",
+      "minimax_si_delete_stockentry_stock_entry_id",
+      "minimax_si_get_stockentry_stock_entry_id_actions_action_name",
+      "minimax_si_put_stockentry_stock_entry_id_actions_action_name",
+      "minimax_si_get_current_user",
+      "minimax_si_list_organisations",
+      "minimax_si_get_vataccountingtypes",
+      "minimax_si_get_vataccountingtypes_synccandidates",
+      "minimax_si_get_vatrates",
+      "minimax_si_get_vatrates_vat_rate_id",
+      "minimax_si_get_vatrates_by_code",
+      "minimax_si_get_vatrates_synccandidates",
+      "minimax_si_get_warehouses",
+      "minimax_si_post_warehouses",
+      "minimax_si_get_warehouses_warehouse_id",
+      "minimax_si_put_warehouses_warehouse_id",
+      "minimax_si_delete_warehouses_warehouse_id",
+      "minimax_si_get_warehouses_synccandidates",
+      "minimax_si_upload_inbox_pdf"
+    ]
   }
 }

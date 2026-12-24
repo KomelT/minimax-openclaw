@@ -1,43 +1,65 @@
 # Secure setup
 
-## Official sources
+## Where to obtain the credentials
 
-- [Minimax API – developer instructions](https://help.minimax.si/help/api-navodila-za-razvijalce)
-- [Minimax SI API reference and Swagger UI](https://moj.minimax.si/SI/API)
+Use the official [Minimax developer instructions](https://help.minimax.si/help/api-navodila-za-razvijalce) and [SI API reference](https://moj.minimax.si/SI/API). The client ID and secret come from Minimax support. Create the application-specific username and password under **GESLA ZA DOSTOP ZUNANJIH APLIKACIJ** in the Minimax profile. Do not enter your personal Minimax password.
 
-The developer guide specifies these Slovenian endpoints:
+## Configure four OpenClaw SecretRefs
 
-- `https://moj.minimax.si/si/aut/oauth20/token`
-- `https://moj.minimax.si/si/api`
+The Gateway administrator configures `plugins.entries.minimax-si.config`. Each field must be an OpenClaw SecretRef. The recommended provider is the OpenClaw secret store (`source: store`, `provider: default`). OpenClaw can also resolve explicit file, env or exec SecretRefs; the plugin itself never reads those sources directly or falls back to them. Never put credential values in `openclaw.json`, chat, arguments, or logs.
 
-It explains that the client ID and secret come from Minimax support, while the username and password are application-specific credentials created under **GESLA ZA DOSTOP ZUNANJIH APLIKACIJ** in the Minimax user profile.
-
-## Enter credentials in your own terminal
-
-On the host and as the OS account that runs the skill, open a private terminal and run the following from the skill directory:
+For the default store, open a private Bash terminal on the Gateway host under the Gateway administrator's account. This prompts without echo, passes each value through stdin, and stops if a store command fails:
 
 ```bash
-node scripts/minimax.cjs setup
+(
+  set -e
+  for name in MINIMAX_CLIENT_ID MINIMAX_CLIENT_SECRET MINIMAX_USERNAME MINIMAX_PASSWORD; do
+    IFS= read -rsp "$name: " value
+    printf '\n'
+    [ -n "$value" ] || exit 1
+    printf '%s' "$value" | openclaw secrets store set "$name" --kind secret --value-file -
+    unset value
+  done
+)
 ```
 
-The wizard prompts for all four values with echo disabled and saves them to `~/.config/openclaw/secrets/minimax.env` (mode `600`). It does not authenticate or overwrite an existing file. Never paste the values into an agent conversation or pass them as command arguments. Do not source the helper's secret file as shell code.
+Run this only for entries you intend to create or rotate. Use the regular OpenClaw config interface to save the four **references**, together in a merge patch. Preview with `openclaw config patch --stdin --dry-run` and apply the same JSON with `openclaw config patch --stdin`:
 
-To rotate existing credentials, edit that same file privately using a local editor; preserve permissions and the four variable names from `.env.example`. For service-managed credentials, change the injected environment or secret file at its source instead. Check completeness without contacting Minimax. The status shows only field names, their sources, and any missing fields; it never prints values:
-
-```bash
-node scripts/minimax.cjs config-status
+```json
+{
+  "plugins": {
+    "entries": {
+      "minimax-si": {
+        "config": {
+          "clientId": { "source": "store", "provider": "default", "id": "MINIMAX_CLIENT_ID" },
+          "clientSecret": { "source": "store", "provider": "default", "id": "MINIMAX_CLIENT_SECRET" },
+          "username": { "source": "store", "provider": "default", "id": "MINIMAX_USERNAME" },
+          "password": { "source": "store", "provider": "default", "id": "MINIMAX_PASSWORD" }
+        }
+      }
+    }
+  }
+}
 ```
 
-The helper opens the secret file without following symbolic links, checks the opened file is regular, owned by the current user, and inaccessible to group/others, then reads from that same file descriptor. Existing credential environment variables override file values. Set `MINIMAX_ENV_FILE` in the environment to use another protected file outside the repository.
+Follow the CLI's apply guidance. Use `minimax_si_config_status` to check which inputs the Gateway could prepare. This does not contact Minimax. With administrator or authorized user approval, run `minimax_si_auth_check` once, which never returns the access token. On failure, verify credentials before trying again; repeatedly sending the wrong password can lock the external application.
 
-Only the four credential names in `.env.example` are configurable. The SI token URL (`https://moj.minimax.si/si/aut/oauth20/token`), API base URL (`https://moj.minimax.si/si/api`), and OAuth scope (`minimax.si`) are fixed in the helper. Variables such as `MINIMAX_TOKEN_URL`, `MINIMAX_API_BASE_URL`, and `MINIMAX_SCOPE` are ignored, including if present in the environment or secret file.
+## Enable the exact organisations and optional writes
 
-## First check
+After credential setup, get the correct numeric organisation ID with `minimax_si_list_organisations`. A Gateway administrator then sets `allowedOrganisationIds` in `plugins.entries.minimax-si.config`. No organisation record tool can use an ID outside that list. Keep the tool access limited to users authorized for the shared Minimax credentials.
 
-```bash
-node scripts/minimax.cjs token
+Write operations require `writesEnabled: true` as well as a one-time Gateway approval for each exact action. Leave write mode off until approved. For local PDF uploads, stage only verified documents in a private, Gateway-readable directory such as `/var/lib/openclaw/minimax-inbox`, and set the directory in `attachmentRoots`. Use neither a home directory nor a general-purpose shared upload directory. Example options below; replace `123` with the exact verified organisation and the path with the dedicated staging root:
+
+```json
+{
+  "allowedOrganisationIds": [123],
+  "writesEnabled": true,
+  "attachmentRoots": ["/var/lib/openclaw/minimax-inbox"]
+}
 ```
 
-Success reports only token metadata (for example expiry), never the token itself. The helper does not persist the token.
+Apply via OpenClaw's validated configuration workflow and open a fresh conversation in the Control UI. Run `minimax_si_config_status`. A missing organisation configuration or a missing staging directory is not a Minimax permission refusal. If Minimax actually returns `403`, verify the external-application account's access and action privileges in Minimax.
 
-**Important:** it performs no automatic authentication retry. Repeated consecutive authentication calls with an incorrect password can lock the external application, after which Minimax says it must be recreated. After one failure, stop and verify all four credentials before trying again.
+## Upgrade from 1.1.x or rotate credentials
+
+Before switching versions, have the four values ready in your secret provider. The previous terminal wizard, `MINIMAX_ENV_FILE`, and the default `~/.config/openclaw/secrets/minimax.env` are no longer read by the plugin. Nothing is imported or deleted automatically. Set the four references after upgrade, confirm that the new status tool can resolve them, then review what to do with the old file according to your retention policy. Updating a secret later does not require changing its reference; run `openclaw secrets reload` if the Gateway has not applied the new value and recheck status before attempting authentication.
