@@ -5,7 +5,7 @@ Native OpenClaw tools for all 177 operations in the current [Minimax SI REST Swa
 ## Setup
 
 1. Follow [secure setup](skills/minimax/references/setup.md) to configure four SecretRefs. The plugin never reads a credential `.env` file or accepts tokens in tool arguments.
-2. In an authorized session, use `minimax_si_config_status`; use `minimax_si_list_organisations` to find the exact Minimax organisation ID when needed. A Gateway administrator sets `allowedOrganisationIds` before access to organisation records. Expose the integration only to users who are meant to use the configured shared Minimax API account. Broader account-wide profile/all-organisations/payroll reads require `allowAccountWideReads: true`.
+2. In an authorized session, use `minimax_si_config_status`; use `minimax_si_list_organisations` with `startRowIndex`, `endRowIndex` (at most 100 rows apart), and `searchString` to find the exact Minimax organisation ID when needed. A Gateway administrator sets `allowedOrganisationIds` before access to organisation records. Expose the integration only to users who are meant to use the configured shared Minimax API account. Broader account-wide profile/all-organisations/payroll reads require `allowAccountWideReads: true`.
 3. For approved writes, set `writesEnabled: true` and use an interactive OpenClaw session with a Gateway approval route such as the Control UI. Writes are off by default. Configure a dedicated `attachmentRoots` directory only if you want to send local PDFs.
 4. Open a new conversation and check `/tools verbose` if a specific tool is not visible. The `minimax_si_find_tools` helper and OpenClaw Tool Search help surface the right tool when the full catalog is deferred.
 

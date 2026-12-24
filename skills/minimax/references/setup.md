@@ -46,7 +46,7 @@ Follow the CLI's apply guidance. Use `minimax_si_config_status` to check which i
 
 ## Enable the exact organisations and optional writes
 
-After credential setup, get the correct numeric organisation ID with `minimax_si_list_organisations`. A Gateway administrator then sets `allowedOrganisationIds` in `plugins.entries.minimax-si.config`. No organisation record tool can use an ID outside that list. Keep the tool access limited to users authorized for the shared Minimax credentials.
+After credential setup, get the correct numeric organisation ID with `minimax_si_list_organisations` using a bounded page (`startRowIndex`, `endRowIndex`, at most 100 rows) and a `searchString`. A Gateway administrator then sets `allowedOrganisationIds` in `plugins.entries.minimax-si.config`. No organisation record tool can use an ID outside that list. Keep the tool access limited to users authorized for the shared Minimax credentials.
 
 Write operations require `writesEnabled: true` as well as a one-time Gateway approval for each exact action. Leave write mode off until approved. For local PDF uploads, stage only verified documents in a private, Gateway-readable directory such as `/var/lib/openclaw/minimax-inbox`, and set the directory in `attachmentRoots`. Use neither a home directory nor a general-purpose shared upload directory. Example options below; replace `123` with the exact verified organisation and the path with the dedicated staging root:
 

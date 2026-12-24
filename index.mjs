@@ -49,6 +49,22 @@ function inputOnly(params, keys) {
 }
 const safeId = value => (typeof value === 'string' && /^[1-9]\d{0,15}$/.test(value) || typeof value === 'number') &&
   Number.isSafeInteger(Number(value)) && Number(value) > 0 ? String(Number(value)) : null;
+const ORGANISATION_LIST = 'minimax_si_list_organisations';
+const ORGANISATION_LIST_MAX_PAGE = 100;
+const ORGANISATION_LIST_MAX_INDEX = 10000;
+function validateOrganisationListParams(params) {
+  if (!params || typeof params !== 'object' || Array.isArray(params)
+      || !Number.isSafeInteger(params.startRowIndex) || !Number.isSafeInteger(params.endRowIndex)
+      || params.startRowIndex < 0 || params.endRowIndex < 1
+      || params.startRowIndex > ORGANISATION_LIST_MAX_INDEX
+      || params.endRowIndex > ORGANISATION_LIST_MAX_INDEX
+      || params.endRowIndex <= params.startRowIndex
+      || params.endRowIndex - params.startRowIndex > ORGANISATION_LIST_MAX_PAGE
+      || typeof params.searchString !== 'string' || params.searchString.length > 120) {
+    fail('MINIMAX_INVALID_ARGUMENTS', 'Use integer startRowIndex/endRowIndex for a page of at most 100 rows and a searchString of at most 120 characters.');
+  }
+  return params;
+}
 
 function settings(config = {}) {
   return {
@@ -102,6 +118,7 @@ export default definePluginEntry({
     }
 
     async function prepare(operation, params) {
+      if (operation.name === ORGANISATION_LIST) validateOrganisationListParams(params);
       checkScope(operation, params);
       if (operation === PDF_OPERATION) {
         if (!cfg.attachmentRoots.length) fail('MINIMAX_ATTACHMENT_ROOTS_REQUIRED', 'An administrator must configure an allowed PDF staging directory in attachmentRoots.');

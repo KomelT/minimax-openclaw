@@ -100,7 +100,7 @@ test('live tools fail closed without prepared references or valid arguments', as
   prepared = {};
   try {
     await tools.minimax_si_auth_check.execute('id', {});
-    await tools.minimax_si_list_organisations.execute('id', {});
+    await tools.minimax_si_list_organisations.execute('id', { startRowIndex: 0, endRowIndex: 100, searchString: '' });
     prepared = credentials;
     await tools.minimax_si_list_organisations.execute('id', { path: 'https://example.invalid/' });
     await tools.minimax_si_list_organisations.execute('id', { method: 'DELETE' });
@@ -120,7 +120,9 @@ test('read uses prepared credentials only at the fixed OAuth endpoint and redact
   });
   prepared = credentials;
   try {
-    const result = await toolsFor().minimax_si_list_organisations.execute('id', {});
+    const result = await toolsFor({ allowAccountWideReads: true }).minimax_si_list_organisations.execute('id', {
+      startRowIndex: 0, endRowIndex: 100, searchString: 'Podjetje',
+    });
     assertNoSecrets(output(result));
     assert.match(output(result), /visible/);
     assert.equal(calls.length, 2);
@@ -128,8 +130,10 @@ test('read uses prepared credentials only at the fixed OAuth endpoint and redact
     assert.equal(calls[0].options.body.get('client_secret'), credentials.clientSecret);
     assert.equal(calls[0].options.body.get('password'), credentials.password);
     assert.equal(calls[0].options.body.get('scope'), 'minimax.si');
-    assert.equal(calls[1].url, 'https://moj.minimax.si/si/api/currentuser/orgs');
+    assert.equal(calls[1].url, 'https://moj.minimax.si/si/api/orgs/allOrgs?startRowIndex=0&endRowIndex=100&searchString=Podjetje');
     assert.equal(calls[1].options.method, 'GET');
+    assert.equal(calls[1].options.headers.authorization, 'Bearer dummy-access-token');
+    assert.equal(calls[1].options.headers.accept, 'application/json');
     assert.equal(calls[0].options.redirect, 'manual');
     assert.equal(calls[1].options.redirect, 'manual');
   } finally { prepared = {}; }
@@ -217,4 +221,22 @@ test('sandboxed preview and account-wide reads fail closed without external side
   const allOrgs = await tools.minimax_si_get_orgs_all_orgs.execute('id', {});
   assert.equal(allOrgs.structuredContent.code, 'MINIMAX_ACCOUNT_WIDE_READ_DISABLED');
   assert.equal(fetch.mock.callCount(), 0);
+});
+
+test('organisation listing is account-wide default-deny and validates bounded queries before OAuth', async t => {
+  const fetch = t.mock.method(globalThis, 'fetch', () => { throw new Error('unexpected network call'); });
+  prepared = credentials;
+  try {
+    const tools = toolsFor();
+    const params = { startRowIndex: 0, endRowIndex: 100, searchString: '' };
+    const denied = await tools.minimax_si_list_organisations.execute('id', params);
+    assert.equal(denied.structuredContent.code, 'MINIMAX_ACCOUNT_WIDE_READ_DISABLED');
+    assert.equal(fetch.mock.callCount(), 0);
+
+    const invalid = await toolsFor({ allowAccountWideReads: true }).minimax_si_list_organisations.execute('id', {
+      startRowIndex: 0, endRowIndex: 101, searchString: '',
+    });
+    assert.equal(invalid.structuredContent.code, 'MINIMAX_INVALID_ARGUMENTS');
+    assert.equal(fetch.mock.callCount(), 0);
+  } finally { prepared = {}; }
 });
