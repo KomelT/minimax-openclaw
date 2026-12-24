@@ -1,6 +1,6 @@
 {
   "name": "@komelt/minimax-si",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "type": "module",
   "description": "Native OpenClaw tools for the official Minimax SI REST API and approved PDF delivery into Nabiralnik.",
   "files": [
